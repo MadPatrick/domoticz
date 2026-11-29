@@ -31,6 +31,11 @@ DAEMON_ARGS="$DAEMON_ARGS -sslwww 443"
 # with a deliberately different RTC date (for example QEMU -rtc base=<date>)
 SKIP_TIMESYNC_WAIT_ON_VM="yes"
 
+# The installer rewrites this script on every update, so put local overrides of the
+# settings above (for example SKIP_TIMESYNC_WAIT_ON_VM="no") in /etc/default/domoticz
+# shellcheck source=/dev/null
+[ -r "/etc/default/$NAME" ] && . "/etc/default/$NAME"
+
 # Exit if the package is not installed
 [ -x "$DAEMON" ] || exit 0
 
