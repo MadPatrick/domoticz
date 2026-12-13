@@ -1,5 +1,5 @@
 Version 2026.xxxx
-- Added: Shelly, a new hardware type for native local support of Gen1 and Gen2+ Shelly devices without an MQTT broker: add devices by IP address or with a subnet scan, switches, dimmers, covers, colour lights, energy meters (also 3 phase and returned energy), inputs and push buttons, thermostats and sensors (including sleepy battery devices) are created and controlled, Gen2+ devices push their changes over a WebSocket, Gen1 devices can push through CoIoT, and a log message is given when a Shelly is also present through MQTT Auto Discovery (see docs/shelly.md)
+- Added: Shelly, a new hardware type for native local support of Gen1 and Gen2+ Shelly devices without an MQTT broker: add devices by IP address or with a subnet scan, switches, dimmers, covers, colour lights, energy meters (also 3 phase and returned energy, and the power, energy, voltage, current and temperature that dimmers and colour lights measure themselves), inputs and push buttons, thermostats and sensors (including sleepy battery devices) are created and controlled, Gen2+ devices push their changes over a WebSocket, Gen1 devices can push through CoIoT, and a log message is given when a Shelly is also present through MQTT Auto Discovery (see docs/shelly.md)
 - Added: MQTT Auto Discovery, a 'number' entity without an entity_category (a primary, controllable value such as a thermostatic valve position) is now created as a settable Setpoint device instead of only being listed on the gateway Configuration page; 'number' entities marked as configuration or diagnostic stay in Configuration as before
 - Added: Blockly, Math, Text and Lists blocks can be used in event conditions, for example to round a value, compare the length of a text or check whether a list is empty; an event with an empty input is refused when saving instead of generating invalid Lua (#7071)
 - Added: Dashboard Dynamic, Quick Stat now shows today's value next to the total for counter devices (#7146)
@@ -24,8 +24,10 @@ Version 2026.xxxx
 - Changed: MQTT Auto Discovery, every template that is more than a key lookup (filters, calculations, conditions) is now evaluated, also on plain payloads; for example rtl_433 battery levels and wind speeds, Shelly rounding, cover position templates and Shelly Gen2 button events now give the right value. The template engine also supports numeric indexes (value_json.events.0.id), the join and multiply filters, and round/abs on numeric strings
 - Changed: MQTT Auto Discovery, setpoint command templates are evaluated like the other templates (temp: {{ value }} sends temp: 22.5), and templates can use now(), as_timestamp and timestamp_local, so for example the Shelly Gen2 'Last restart' sensors now work
 - Changed: MQTT Auto Discovery, tyre pressure sensors (TPMS, for example from rtl_433) and sensors in bar or psi get a Pressure device in bar instead of a Barometer; an existing Barometer device of such a sensor stops updating and can be removed
+- Changed: Web interface, the live connection now closes cleanly: you are sent to the login page when your session ends and the page reconnects after a server restart; if 'Allowed CORS origins' is filled in, only your own address and the listed ones can open the live connection (behind a reverse proxy, add your public address); the new -wspongtimeout option (or ws_pong_timeout in the configuration file, off by default) removes connections that stopped responding
 - Fixed: 1-Wire, a DS2423 counter that could not be read is no longer reported as a huge counter value (#7064)
 - Fixed: AccuWeather, missing or invalid measurements are no longer reported as 0 (#7066)
+- Fixed: Alexa, a user with only viewer rights can no longer activate scenes and groups; scene control now needs switcher rights, as in the web interface
 - Fixed: Alexa, ReportState now includes the color of RGB dimmers; the check on the stored color was inverted
 - Fixed: Barometer, the history of Temp+Hum+Baro sensors was 10 times too high after upgrading to 2026.x; an upgrade step had wrongly multiplied the stored day values, they are now restored automatically
 - Fixed: Barometer, thermostats with a barometer (Temp/Baro/Setpoint and Temp/Hum/Baro/Setpoint) show the pressure in the week, month and year graphs, and in the device list also when the value was set without a forecast (for example with the JSON API)
@@ -47,10 +49,12 @@ Version 2026.xxxx
 - Fixed: Dashboard Dynamic, the Custom Chart labels the energy of the Last 24h range in Wh instead of kWh, and the power of a P1 meter in that range in W (#7152)
 - Fixed: Dashboard Dynamic, the Custom Chart no longer draws its lines over the title (#7183)
 - Fixed: Dashboard Dynamic, the Custom Chart shows data for Pressure, Visibility, Distance, Solar Radiation and Sound Level devices, which showed 'No data to display', and week and month charts include today's value (#7173)
+- Fixed: Dashboard Dynamic, the Favorites widget shows every favorite category (temperature, weather, utility and scenes) when the category tabs are turned off, instead of only the switches (#7219)
 - Fixed: Dashboard Dynamic, the Website Embed widget shows the 'Script execution enabled' warning only while editing, and sends the Domoticz origin as referrer so sites like YouTube can be embedded (#7038)
 - Fixed: Database, restoring a backup now checks that the file is a valid Domoticz database before replacing the current one
 - Fixed: Dynamic price, a Managed Counter (like the Enever Daily Electricity Price) selected as Electricity Price Device set the gas price instead, so electricity costs stayed 0 (#7188)
 - Fixed: dzVents, an integer sValue3 in an IFTTT trigger overwrote sValue2
+- Fixed: dzVents, the daily rain value of a rain device is now reset at midnight like the web interface, instead of keeping the previous day's value until the next device update (#7224)
 - Fixed: dzVents, the YouLess counterDeliveredToday read 0 when the day total was a single digit without decimals, as a YouLess counter with the meter type Counter and no unit shows it
 - Fixed: EcoDevices, RT2 mode now reads BBRHPJR and IINST3; the XML tag names were misspelled
 - Fixed: Energy Dashboard, a device that no longer exists is stored as Disabled when saving the settings instead of idx 0, so a removed battery is no longer drawn at 0 Watt (#7163)
@@ -63,6 +67,7 @@ Version 2026.xxxx
 - Fixed: Events, a device first seen by the event system after startup now has its adjustment fields in dzVents and Lua (for example a counter's divider and offset) instead of unset values
 - Fixed: Events, a random delay of 0 could crash Domoticz (division by zero); random delays now range from 0 up to and including the requested maximum
 - Fixed: Evohome USB/TCP, on a new installation without a Controller ID entered the controller was never detected, so the heating zones were never created (#6925)
+- Fixed: Evohome USB/TCP, a Controller ID entered in the hardware settings now takes precedence over a stored or auto-detected one, so the heating zones appear when more than one controller is in RF range (#6925)
 - Fixed: Floorplans, device popups stay inside the visible part of the plan, also when zoomed into a room, and keep their normal size instead of growing with the zoom
 - Fixed: Floorplans, the page dots no longer cover a device popup near the bottom of the plan (#7162)
 - Fixed: Forecast, the fallback forecast page now loads over https; it stayed blank on an http install (#7161)
@@ -73,6 +78,7 @@ Version 2026.xxxx
 - Fixed: Limitless, the V6 generic disco mode command was sent with the mode of the previous numbered disco command
 - Fixed: Lua, the fourth path argument of applyJsonPath was ignored
 - Fixed: MCP, a user who has only some devices shared now only sees and controls those devices through MCP, also in device update notifications, and Domoticz log lines are only sent to admin sessions
+- Fixed: Mitsubishi WF-RAC, control commands work again on air conditioner firmware 010/142 and later, which only accept the control command in a newer format; older firmware keeps working and the switch is automatic. The firmware version is now shown in the hardware list (#7221)
 - Fixed: Mochad TCP, a crafted or oversized RFSEC line from the Mochad server no longer overflows a 50 byte stack buffer while parsing the DS10A, KR10A and MS10A security sensors; the value is copied with a length bound (CVE-2026-71265, #7200)
 - Fixed: Motherboard sensors, Disk Usage devices are no longer created for squashfs snap mounts such as /dev/loop (#7201), and the disk sensors keep working on systems where df falls back to its plain output without the filesystem type column
 - Fixed: MQTT Auto Discovery, a light that reports brightness and color on separate state topics (e.g. a Fibaro FGRGBW via Z-Wave JS UI) dropped to level 0 on every color report while staying on, so dzVents read level 0; a color report without a brightness now keeps the stored level (#7053)
@@ -85,9 +91,13 @@ Version 2026.xxxx
 - Fixed: MQTT Auto Discovery, the humidity of a combined climate thermostat device stayed at 50%, and the heating and cooling setpoints of such a device could not be set
 - Fixed: MQTT Auto Discovery, value templates with a simple calculation, such as {{ value_json.humidity / 100 }} or {{ value_json.x | float * 1000 }}, are now applied; the message was dropped or the unscaled value was used (#7034)
 - Fixed: MQTT Auto Discovery, a humidity sensor was shown as a separate Temperature device in °C and the Temp + Humidity device no longer merged when the Zigbee2MQTT device name contained the word 'temperature'; a percentage or a humidity entity is no longer classified as a temperature based on its name or state topic (#7210)
+- Fixed: MQTT Auto Discovery, a sensor with a unit that publishes a non-finite value ('nan' or 'inf', as ESPHome does when it has no reading) now keeps its last good value instead of storing it; SQLite sorts such a value above every real number, which corrupted the day, week and month min/max/average of that sensor (#7234)
 - Fixed: MQTT, org_hwid in the device info message repeated hwid instead of the original hardware id
 - Fixed: Nefit Easy, switching the hot water mode sent its second request to a malformed URL
 - Fixed: Netatmo, an error response from Netatmo (like 'Service temporarily unavailable') while refreshing the access token stopped Domoticz; the error is logged and the hardware retries later, and any other unexpected response is handled the same way (#7184)
+- Fixed: Netatmo, changing the setpoint of a Smart Modulating Thermostat (OTM) now actually changes the heating target; it was sent as a cooling setpoint, which a heating thermostat accepts but ignores, so nothing happened (#7213)
+- Fixed: OAuth2, a code issued with a PKCE challenge can no longer be redeemed without the matching code verifier, and public clients must now use PKCE with S256
+- Fixed: OAuth2, the password grant now asks for the one-time passcode (totp) of users that have 2FA enabled
 - Fixed: OpenTherm Gateway, a truncated or corrupted line from the gateway (for example over an unstable WiFi connection) stopped Domoticz; the line is now logged and skipped (#7186, thanks Elmervc)
 - Fixed: OpenWebNet USB, sending a command could deadlock because the receive lock was held while waiting for the reply
 - Fixed: OpenZWave, switches and sensors that report a Byte value are created with their actual state instead of Off
@@ -95,12 +105,16 @@ Version 2026.xxxx
 - Fixed: Philips Hue, a V2 (CLIP v2 API) Dusk Sensor always reported Off, so motion-sensor dusk/daylight automations never saw darkness; the v2 light_level resource no longer carries the 'dark' flag that the v1 bridge provided, so the dusk state is now derived from the measured light level (dark below about 3 lux)
 - Fixed: Philips Hue, RGB colors outside the gamut are now clamped to the gamut of the lamp model instead of the default gamut
 - Fixed: Philips Hue, the displayed brightness was rounded up while commands round to the nearest step, so 11% showed as 12% (#7026)
+- Fixed: Python plugins, a plugin no longer crashes (SIGSEGV) when it is restarted while a device change is still queued, or when it creates or deletes a device while stopping; the device callbacks and the Device/Unit objects no longer use the device dictionary after the plugin has stopped (#7216)
+- Fixed: Python plugins, a Unit object no longer over-releases its parent Device reference (a borrowed reference was stored as owned), which could free a Device still in use
 - Fixed: Python plugins, commands that arrive while a DomoticzEx plugin is still starting no longer log misleading 'Devices dictionary null' errors (#7046)
 - Fixed: Python plugins, Domoticz.WebSocketSend sent a Python None as the text "None" instead of null
 - Fixed: Python plugins, the Adjustment and Multiplier of a DomoticzEx Unit are now stored on Create() and on Update(UpdateProperties=True); a value set by the plugin was silently dropped
 - Fixed: Python plugins, the Description of an Image object is readable again; it was exposed as an integer
 - Fixed: Roomplan, the Select Device dialog no longer splits a device whose name contains '] ' into a separate hardware entry (#7166)
+- Fixed: Scheduler, device and setpoint timers no longer run for devices whose hardware is disabled; the schedule is refreshed right away when a hardware is enabled or disabled (#7225)
 - Fixed: SolarEdge, the hardware now uses the Monitoring API v2, as SolarEdge switches off the v1 API in November 2026. An existing API key keeps working (it is now sent as a header); accounts without a Fleet API key can use OAuth2 Site Access with a Client ID and Client Secret, authorized automatically through the web portal login or with a pasted authorization code. A failed authorization is retried at most every 30 minutes, and not at all after the login was rejected until the hardware settings are changed. The hardware stays within the SolarEdge rate limit of 10 requests per minute: requests are spaced out, the site is polled every 15 minutes (SolarEdge itself only refreshes its data every 15 minutes), the site overview is skipped at night, and polling pauses when SolarEdge answers 'too many requests'. Inverters for which SolarEdge offers no interval telemetry no longer log an error every poll. The v2 API no longer offers per phase values, DC voltage, inverter temperature, power limit, ground fault resistance, inverter mode and the battery critical state, so those devices stop updating and can be removed. The inverter AC voltage (averaged over the active phases) is a new device; the old DC voltage device is no longer updated, and AC current is now a single value derived from power and voltage
+- Fixed: SolarEdge, the Monitoring API poll interval is now configurable in the hardware settings (default 15 minutes, minimum 15), so accounts on the free API plan (about 2000 credits per month) can poll less often to stay within their allowance; the month/year/lifetime energy totals never poll more often than the chosen interval (#7211)
 - Fixed: Security, hardened several hardware drivers against malformed or oversized data from the connected device or network that could overflow or over-read a fixed buffer: eHouse (UDP status and name packets), Xiaomi Gateway, Mitsubishi WF-RAC, OpenWebNet, Onkyo AV, Z-Wave alarm labels, TE923 and RAVEn
 - Fixed: Tado, memory was leaked on every API request
 - Fixed: TE923, the wind sensor now reports the battery state of the sensor instead of always OK
@@ -116,6 +130,9 @@ Version 2026.xxxx
 - Fixed: WebUI, the Custom Log page no longer keeps growing wider by itself in Firefox and pushing the device list off screen; the chart column width is now fixed so the chart cannot feed its width back into the table layout (#7180)
 - Fixed: WebUI, the items of the Custom menu are sorted alphabetically; on Linux they appeared in directory order (#7171)
 - Fixed: WebUI, the lines of a multi-line Text device now line up next to the icon in the Utility widgets (#7040)
+- Fixed: WebUI, a counter or meter device whose stored value is not a plain number is no longer hidden from the device list; it is shown with a daily value of 0 so it can still be edited or deleted
+- Fixed: WebUI, the Total Year graph of a Managed Counter with a custom unit now shows that unit instead of kWh; the Comparing graph already did (#7229)
+- Fixed: WebUI, a Blinds Percentage + Stop (or other) position slider no longer overflows the device tile on the dashboard room view, in particular with the glyph icon style; the slider is sized from its actual margin instead of fixed offsets (#7228)
 - Fixed: Winddelen, an unknown mill ID is rejected instead of causing a division by zero
 - Fixed: YouLess, P1/S0 meter discovery is retried up to three times after a failed request instead of being disabled until a restart (#7068)
 

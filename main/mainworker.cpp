@@ -570,6 +570,8 @@ bool MainWorker::GetSunSettings()
 void MainWorker::SetWebserverSettings(const http::server::server_settings& settings)
 {
 	m_webserver_settings.set(settings);
+	// set() copies only the address-related fields
+	m_webserver_settings.ws_pong_timeout = settings.ws_pong_timeout;
 }
 
 void MainWorker::SetIamserverSettings(const iamserver::iam_settings& iamsettings)
@@ -596,6 +598,8 @@ std::string MainWorker::GetSecureWebserverPort()
 void MainWorker::SetSecureWebserverSettings(const http::server::ssl_server_settings& ssl_settings)
 {
 	m_secure_webserver_settings.set(ssl_settings);
+	// set() copies only the address and certificate fields
+	m_secure_webserver_settings.ws_pong_timeout = ssl_settings.ws_pong_timeout;
 }
 #endif
 
@@ -920,7 +924,7 @@ bool MainWorker::AddHardwareFromParams(
 		pHardware = new CAccuWeather(ID, Username, Password);
 		break;
 	case HTYPE_SolarEdgeAPI:
-		pHardware = new SolarEdgeAPI(ID, Username, Password, Extra, Mode1);
+		pHardware = new SolarEdgeAPI(ID, Username, Password, Extra, Mode1, Mode2);
 		break;
 	case HTYPE_Netatmo:
 		pHardware = new CNetatmo(ID, Username, Password);
@@ -13437,12 +13441,16 @@ bool MainWorker::SetSetPointEvo(const std::string& idx, const float TempValue, c
 
 		//Pass across the current controller mode if we're going to update as per the hw device
 		result = m_sql.safe_query(
-			"SELECT Name,DeviceID,nValue FROM DeviceStatus WHERE (HardwareID==%d) AND (Unit==0)",
+			"SELECT Name,DeviceID,nValue,Type,sValue FROM DeviceStatus WHERE (HardwareID==%d) AND (Unit==0)",
 			HardwareID);
 		if (!result.empty())
 		{
 			sd = result[0];
-			tsen.controllermode = atoi(sd[2].c_str());
+			// The controller as a selector switch has ten times the mode as its level
+			if (atoi(sd[3].c_str()) == pTypeGeneralSwitch)
+				tsen.controllermode = atoi(sd[4].c_str()) / 10;
+			else
+				tsen.controllermode = atoi(sd[2].c_str());
 		}
 		//the latency on the scripted solution is quite bad so it's good to see the update happening...ideally this would go to an 'updating' status (also useful to update database if we ever use this as a pure virtual device)
 		PushAndWaitRxMessage(pHardware, (const uint8_t*)&tsen, nullptr, -1, nullptr);
